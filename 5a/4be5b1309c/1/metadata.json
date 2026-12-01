@@ -1,0 +1,32 @@
+{
+  "cli_version": "0.4.5",
+  "checkpoint_id": "5a4be5b1309c",
+  "session_id": "3b0ee61d-89e4-4b7e-9a78-674803cab1eb",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-01T14:28:47.640767Z",
+  "branch": "fix/shake-false-trigger",
+  "checkpoints_count": 4,
+  "files_touched": [
+    "Sources/GuruGuruCapture/main.swift"
+  ],
+  "agent": "Claude Code",
+  "turn_id": "3d0cfc2cdb8c",
+  "transcript_identifier_at_start": "4a155af4-52b4-4aef-9940-9b50f69244cc",
+  "token_usage": {
+    "input_tokens": 585429,
+    "cache_creation_tokens": 13839,
+    "cache_read_tokens": 16551751,
+    "output_tokens": 55203,
+    "api_call_count": 194
+  },
+  "initial_attribution": {
+    "calculated_at": "2026-12-01T14:28:47.366971Z",
+    "agent_lines": 18,
+    "human_added": 0,
+    "human_modified": 0,
+    "human_removed": 1,
+    "total_committed": 18,
+    "agent_percentage": 100
+  },
+  "transcript_path": ".claude/projects/-Volumes-SN7100-4TB-Project-Guruguru-Capture/3b0ee61d-89e4-4b7e-9a78-674803cab1eb.jsonl"
+}

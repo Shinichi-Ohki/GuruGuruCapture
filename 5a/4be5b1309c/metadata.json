@@ -3,7 +3,7 @@
   "checkpoint_id": "5a4be5b1309c",
   "strategy": "manual-commit",
   "branch": "fix/shake-false-trigger",
-  "checkpoints_count": 5,
+  "checkpoints_count": 9,
   "files_touched": [
     "Sources/GuruGuruCapture/main.swift"
   ],
@@ -14,13 +14,20 @@
       "context": "/5a/4be5b1309c/0/context.md",
       "content_hash": "/5a/4be5b1309c/0/content_hash.txt",
       "prompt": "/5a/4be5b1309c/0/prompt.txt"
+    },
+    {
+      "metadata": "/5a/4be5b1309c/1/metadata.json",
+      "transcript": "/5a/4be5b1309c/1/full.jsonl",
+      "context": "/5a/4be5b1309c/1/context.md",
+      "content_hash": "/5a/4be5b1309c/1/content_hash.txt",
+      "prompt": "/5a/4be5b1309c/1/prompt.txt"
     }
   ],
   "token_usage": {
-    "input_tokens": 350,
-    "cache_creation_tokens": 855420,
-    "cache_read_tokens": 25529173,
-    "output_tokens": 120153,
-    "api_call_count": 161
+    "input_tokens": 585779,
+    "cache_creation_tokens": 869259,
+    "cache_read_tokens": 42080924,
+    "output_tokens": 175356,
+    "api_call_count": 355
   }
 }
