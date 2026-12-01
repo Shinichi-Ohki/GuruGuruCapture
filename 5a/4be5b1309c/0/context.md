@@ -1,0 +1,65 @@
+# Session Context
+
+## User Prompts
+
+### Prompt 1
+
+Base directory for this skill: /Users/auxinone/.claude/plugins/cache/cursor-plugins/pstack/0.15.50/skills/setup-pstack
+
+# Setup pstack
+
+In Claude Code, read [the Claude Code adapter](../../docs/harness/claude-code.md) once per session before you follow this skill. It maps the Cursor names in pstack skills to Claude Code.
+
+Write `~/.cursor/rules/pstack-models.mdc`, an always-applied rule that sets pstack's model per role.
+
+## Steps
+
+### 1. Detect available models
+
+Enumerate the model slugs you ca...
+
+### Prompt 2
+
+作って
+
+### Prompt 3
+
+[Image: original 6400x3600, displayed at 2576x1449. Multiply coordinates by 2.48 to map to original image.]
+
+### Prompt 4
+
+カーソルを横に振るだけのやつ修正しておいて。外出してるのでしばらく画面解除できません
+
+### Prompt 5
+
+Stop hook feedback:
+言語判定フック:今回の返答に、主に英語で書かれた文章がありました(例:「Now updating the app-driving skill and the project CLAUDE.md.」)。ユーザーへの文章はすべて日本語で書くルールです(~/.claude/CLAUDE.md)。英語になっていた部分の内容を、日本語で書き直してもう一度返答してください。コード・コマンド・パス・識別子は英語のままでかまいません。
+
+### Prompt 6
+
+とりあえず帰宅してからね
+
+### Prompt 7
+
+帰ってきたよ
+
+### Prompt 8
+
+[Image: original 6400x3600, displayed at 2576x1449. Multiply coordinates by 2.48 to map to original image.]
+
+### Prompt 9
+
+うーん、色々承認確認が出てたから、最初からもう一度やったらいけるのかもよ
+
+### Prompt 10
+
+やった
+
+### Prompt 11
+
+デフォルトがコピーバッファに入れるになってるのでスクショが入ってたよ
+
+### Prompt 12
+
+やって
+
