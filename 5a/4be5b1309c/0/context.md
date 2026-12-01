@@ -63,3 +63,8 @@ Stop hook feedback:
 
 やって
 
+### Prompt 13
+
+Stop hook feedback:
+言語判定フック:今回の返答に、主に英語で書かれた文章がありました(例:「Next, the `/Applications` version: quit it, back up the old binary, then swap.」)。ユーザーへの文章はすべて日本語で書くルールです(~/.claude/CLAUDE.md)。英語になっていた部分の内容を、日本語で書き直してもう一度返答してください。コード・コマンド・パス・識別子は英語のままでかまいません。
+
