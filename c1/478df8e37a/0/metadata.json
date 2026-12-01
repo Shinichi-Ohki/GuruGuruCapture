@@ -1,0 +1,32 @@
+{
+  "cli_version": "0.4.5",
+  "checkpoint_id": "c1478df8e37a",
+  "session_id": "2edba6c7-2a6b-4ec1-9b74-37085c79e0a7",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-01T16:17:41.79394Z",
+  "branch": "build/sign-with-apple-development",
+  "checkpoints_count": 5,
+  "files_touched": [
+    "scripts/build-app.sh"
+  ],
+  "agent": "Claude Code",
+  "turn_id": "86d7e2188508",
+  "transcript_identifier_at_start": "64a14080-1791-4663-9b34-25bc9f77f99c",
+  "token_usage": {
+    "input_tokens": 634,
+    "cache_creation_tokens": 945672,
+    "cache_read_tokens": 62282276,
+    "output_tokens": 194243,
+    "api_call_count": 289
+  },
+  "initial_attribution": {
+    "calculated_at": "2026-12-01T16:17:40.98446Z",
+    "agent_lines": 14,
+    "human_added": 0,
+    "human_modified": 0,
+    "human_removed": 0,
+    "total_committed": 14,
+    "agent_percentage": 100
+  },
+  "transcript_path": ".claude/projects/-Volumes-SN7100-4TB-Project-Guruguru-Capture/2edba6c7-2a6b-4ec1-9b74-37085c79e0a7.jsonl"
+}
