@@ -131,8 +131,12 @@ class SettingsWindowController: NSWindowController {
     private var pathField: NSTextField!
 
     // OCR言語タブ
-    private var ocrLanguageCheckboxes: [NSButton] = []
-    private var ocrLanguageScrollView: NSScrollView!
+    /// 表示順＝優先順の言語コード（有効な言語が保存順で先頭、無効な言語はその後ろ）
+    private var ocrOrder: [String] = []
+    private var ocrEnabled: Set<String> = []
+    private var ocrTableView: NSTableView!
+    private var ocrUpButton: NSButton!
+    private var ocrDownButton: NSButton!
 
     convenience init() {
         let window = NSWindow(
@@ -367,106 +371,100 @@ class SettingsWindowController: NSWindowController {
         let view = NSView(frame: NSRect(x: 0, y: 0, width: 396, height: 190))
 
         // ヘルプ
-        let helpLabel = NSTextField(wrappingLabelWithString: "認識に使用する言語を選択してください（上から優先）")
-        helpLabel.frame = NSRect(x: 20, y: 166, width: 350, height: 20)
+        let helpLabel = NSTextField(wrappingLabelWithString: "チェックした言語で認識（上から優先）。言語名を選んで ↑↓ で並べ替え")
+        helpLabel.frame = NSRect(x: 20, y: 166, width: 360, height: 20)
         helpLabel.font = NSFont.systemFont(ofSize: 11)
         helpLabel.textColor = .secondaryLabelColor
         view.addSubview(helpLabel)
 
-        // スクロールビュー内にチェックボックスリスト
+        loadOCRLanguageState()
+
+        // 言語リスト（行を選択して↑↓で移動、チェックで有効/無効）
         let scrollView = NSScrollView(frame: NSRect(x: 20, y: 8, width: 310, height: 154))
         scrollView.hasVerticalScroller = true
         scrollView.autohidesScrollers = true
         scrollView.borderType = .bezelBorder
 
-        let clipView = NSClipView()
-        clipView.documentCursor = NSCursor.arrow
-        scrollView.contentView = clipView
-
-        let itemCount = Settings.allOCRLanguages.count
-        let docHeight = max(154, CGFloat(itemCount) * 28 + 4)
-        let docView = NSView(frame: NSRect(x: 0, y: 0, width: 290, height: docHeight))
-        let savedLangs = settings.ocrLanguages
-        var cy: CGFloat = docHeight - 28
-
-        for (code, name) in Settings.allOCRLanguages {
-            let checkbox = NSButton(checkboxWithTitle: "\(name) (\(code))", target: self, action: #selector(ocrLanguageChanged))
-            checkbox.frame = NSRect(x: 4, y: cy, width: 280, height: 24)
-            checkbox.state = savedLangs.contains(code) ? .on : .off
-            checkbox.tag = Settings.allOCRLanguages.firstIndex(where: { $0.code == code }) ?? 0
-            docView.addSubview(checkbox)
-            ocrLanguageCheckboxes.append(checkbox)
-            cy -= 28
-        }
-        clipView.documentView = docView
-        clipView.scroll(to: NSPoint(x: 0, y: docView.frame.height - scrollView.contentSize.height))
-        scrollView.reflectScrolledClipView(clipView)
+        let tableView = NSTableView(frame: scrollView.contentView.bounds)
+        let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("language"))
+        column.width = 290
+        tableView.addTableColumn(column)
+        tableView.headerView = nil
+        tableView.rowHeight = 24
+        tableView.allowsMultipleSelection = false
+        tableView.allowsEmptySelection = true
+        tableView.dataSource = self
+        tableView.delegate = self
+        scrollView.documentView = tableView
         view.addSubview(scrollView)
-        ocrLanguageScrollView = scrollView
+        ocrTableView = tableView
 
-        // 上下ボタン
-        let upButton = NSButton(frame: NSRect(x: 338, y: 120, width: 40, height: 24))
-        upButton.title = "↑"
-        upButton.bezelStyle = .rounded
-        upButton.target = self
-        upButton.action = #selector(moveOCRLanguageUp)
-        view.addSubview(upButton)
+        // 上下ボタン（選択中の言語を1つ上/下へ）
+        ocrUpButton = NSButton(frame: NSRect(x: 338, y: 120, width: 40, height: 24))
+        ocrUpButton.title = "↑"
+        ocrUpButton.bezelStyle = .rounded
+        ocrUpButton.target = self
+        ocrUpButton.action = #selector(moveOCRLanguageUp)
+        view.addSubview(ocrUpButton)
 
-        let downButton = NSButton(frame: NSRect(x: 338, y: 90, width: 40, height: 24))
-        downButton.title = "↓"
-        downButton.bezelStyle = .rounded
-        downButton.target = self
-        downButton.action = #selector(moveOCRLanguageDown)
-        view.addSubview(downButton)
+        ocrDownButton = NSButton(frame: NSRect(x: 338, y: 90, width: 40, height: 24))
+        ocrDownButton.title = "↓"
+        ocrDownButton.bezelStyle = .rounded
+        ocrDownButton.target = self
+        ocrDownButton.action = #selector(moveOCRLanguageDown)
+        view.addSubview(ocrDownButton)
 
+        updateOCRMoveButtons()
         return view
     }
 
-    @objc private func ocrLanguageChanged() {
+    /// 保存済みの優先順から表示順を作る：有効な言語（保存順）→ 残りの言語（既定リスト順）
+    private func loadOCRLanguageState() {
+        let known = Settings.allOCRLanguages.map { $0.code }
+        let saved = settings.ocrLanguages.filter { known.contains($0) }
+        ocrOrder = saved + known.filter { !saved.contains($0) }
+        ocrEnabled = Set(saved)
+    }
+
+    private func ocrLanguageName(_ code: String) -> String {
+        Settings.allOCRLanguages.first { $0.code == code }?.name ?? code
+    }
+
+    @objc private func ocrLanguageToggled(_ sender: NSButton) {
+        guard sender.tag >= 0, sender.tag < ocrOrder.count else { return }
+        let code = ocrOrder[sender.tag]
+        if sender.state == .on { ocrEnabled.insert(code) } else { ocrEnabled.remove(code) }
         saveOCRLanguageOrder()
     }
 
     private func saveOCRLanguageOrder() {
-        let enabled = ocrLanguageCheckboxes.filter { $0.state == .on }.compactMap { tag -> String? in
-            Settings.allOCRLanguages[tag.tag].code
-        }
+        let enabled = ocrOrder.filter { ocrEnabled.contains($0) }
         settings.ocrLanguages = enabled.isEmpty ? Settings.Defaults.ocrLanguages : enabled
     }
 
     @objc private func moveOCRLanguageUp() {
-        let checkboxes = ocrLanguageCheckboxes
-        for i in 1..<checkboxes.count {
-            if checkboxes[i].state == .on {
-                // 1つ上のON要素を探す
-                var prev = i - 1
-                while prev >= 0 && checkboxes[prev].state == .off { prev -= 1 }
-                if prev >= 0 {
-                    swapCheckboxStates(checkboxes[i], checkboxes[prev])
-                    break
-                }
-            }
-        }
+        moveSelectedOCRLanguage(by: -1)
     }
 
     @objc private func moveOCRLanguageDown() {
-        let checkboxes = ocrLanguageCheckboxes
-        for i in (0..<checkboxes.count - 1).reversed() {
-            if checkboxes[i].state == .on {
-                var next = i + 1
-                while next < checkboxes.count && checkboxes[next].state == .off { next += 1 }
-                if next < checkboxes.count {
-                    swapCheckboxStates(checkboxes[i], checkboxes[next])
-                    break
-                }
-            }
-        }
+        moveSelectedOCRLanguage(by: 1)
     }
 
-    private func swapCheckboxStates(_ a: NSButton, _ b: NSButton) {
-        let tmp = a.state
-        a.state = b.state
-        b.state = tmp
+    private func moveSelectedOCRLanguage(by offset: Int) {
+        let row = ocrTableView.selectedRow
+        let target = row + offset
+        guard row >= 0, target >= 0, target < ocrOrder.count else { return }
+        ocrOrder.swapAt(row, target)
+        ocrTableView.reloadData()
+        ocrTableView.selectRowIndexes(IndexSet(integer: target), byExtendingSelection: false)
+        ocrTableView.scrollRowToVisible(target)
         saveOCRLanguageOrder()
+    }
+
+    private func updateOCRMoveButtons() {
+        let row = ocrTableView?.selectedRow ?? -1
+        ocrUpButton?.isEnabled = row > 0
+        ocrDownButton?.isEnabled = row >= 0 && row < ocrOrder.count - 1
     }
 
     // MARK: - Reset
@@ -498,11 +496,42 @@ class SettingsWindowController: NSWindowController {
         } else if currentTab == 2 {
             // OCR言語タブ
             settings.ocrLanguages = Settings.Defaults.ocrLanguages
-            for checkbox in ocrLanguageCheckboxes {
-                let code = Settings.allOCRLanguages[checkbox.tag].code
-                checkbox.state = Settings.Defaults.ocrLanguages.contains(code) ? .on : .off
-            }
+            loadOCRLanguageState()
+            ocrTableView.reloadData()
+            ocrTableView.deselectAll(nil)
+            updateOCRMoveButtons()
         }
+    }
+}
+
+// MARK: OCR言語リストのデータソース
+
+extension SettingsWindowController: NSTableViewDataSource, NSTableViewDelegate {
+    func numberOfRows(in tableView: NSTableView) -> Int {
+        ocrOrder.count
+    }
+
+    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+        let code = ocrOrder[row]
+        let cell = NSView(frame: NSRect(x: 0, y: 0, width: 290, height: 24))
+
+        // チェックボックスは有効/無効の切り替えだけ（タイトルなし）。
+        // 言語名は別ラベルにして、名前のクリックで行が選択されるようにする。
+        let checkbox = NSButton(checkboxWithTitle: "", target: self, action: #selector(ocrLanguageToggled(_:)))
+        checkbox.frame = NSRect(x: 4, y: 2, width: 20, height: 20)
+        checkbox.state = ocrEnabled.contains(code) ? .on : .off
+        checkbox.tag = row
+        checkbox.setAccessibilityLabel(ocrLanguageName(code))
+        cell.addSubview(checkbox)
+
+        let label = NSTextField(labelWithString: "\(ocrLanguageName(code)) (\(code))")
+        label.frame = NSRect(x: 28, y: 3, width: 250, height: 18)
+        cell.addSubview(label)
+        return cell
+    }
+
+    func tableViewSelectionDidChange(_ notification: Notification) {
+        updateOCRMoveButtons()
     }
 }
 
