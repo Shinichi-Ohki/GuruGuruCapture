@@ -1,0 +1,26 @@
+{
+  "cli_version": "0.4.5",
+  "checkpoint_id": "9ad51dc2a027",
+  "strategy": "manual-commit",
+  "branch": "feature/settings-version-label",
+  "checkpoints_count": 3,
+  "files_touched": [
+    "Sources/GuruGuruCapture/main.swift"
+  ],
+  "sessions": [
+    {
+      "metadata": "/9a/d51dc2a027/0/metadata.json",
+      "transcript": "/9a/d51dc2a027/0/full.jsonl",
+      "context": "/9a/d51dc2a027/0/context.md",
+      "content_hash": "/9a/d51dc2a027/0/content_hash.txt",
+      "prompt": "/9a/d51dc2a027/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 528,
+    "cache_creation_tokens": 909926,
+    "cache_read_tokens": 47860036,
+    "output_tokens": 162768,
+    "api_call_count": 244
+  }
+}
