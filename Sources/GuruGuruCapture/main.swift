@@ -514,6 +514,10 @@ class SwirlDetector {
         let time: Date
     }
 
+    /// 軌跡の短軸/長軸（標準偏差の比）がこれ未満なら直線的な往復とみなす。
+    /// 円は1.0、短径が長径の4割の楕円でも約0.4あり、手ぶれ数pxの直線往復は0.05未満。
+    static let minAxisRatio: CGFloat = 0.25
+
     private var positions: [TimedPoint] = []
     private var onCooldown = false
     private let settings = Settings.shared
@@ -538,6 +542,21 @@ class SwirlDetector {
             sqrt(pow($0.x - cx, 2) + pow($0.y - cy, 2))
         }.reduce(0, +) / CGFloat(pts.count)
         guard avgRadius >= settings.minRadius else { return }
+
+        // 直線的な往復（カーソルを左右に振って探す動作など）を除外する。
+        // 直線上の往復でも、中心付近を横切るたびに±半回転が加算され、
+        // 手ぶれで符号がそろうと回転量がしきい値に届いてしまうため、
+        // 軌跡の広がりの「短軸/長軸」比が小さいものは回転とみなさない。
+        var sxx: CGFloat = 0, syy: CGFloat = 0, sxy: CGFloat = 0
+        for p in pts {
+            let dx = p.x - cx, dy = p.y - cy
+            sxx += dx * dx; syy += dy * dy; sxy += dx * dy
+        }
+        let halfTrace = (sxx + syy) / 2
+        let spread = sqrt(max(0, halfTrace * halfTrace - (sxx * syy - sxy * sxy)))
+        let majorVar = halfTrace + spread
+        let minorVar = max(0, halfTrace - spread)
+        guard majorVar > 0, sqrt(minorVar / majorVar) >= SwirlDetector.minAxisRatio else { return }
 
         let triggerAngleRad = CGFloat(settings.triggerAngle * 2 * .pi)
         var totalAngle: CGFloat = 0
