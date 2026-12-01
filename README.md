@@ -52,11 +52,11 @@
 git clone git@github.com:Shinichi-Ohki/GuruGuruCapture.git
 cd GuruGuruCapture
 
-# ビルド
-swift build -c release --build-path ./build
+# ビルドして GuruGuruCapture.app を作成
+scripts/build-app.sh
 
-# アプリを作成（オプション）
-# Info.plistとアイコンを設定した.appバンドルを作成可能
+# 起動（アプリケーションフォルダにコピーしてもOK）
+open GuruGuruCapture.app
 ```
 
 メニューバーに 🌀 が出たら起動成功！
@@ -169,26 +169,25 @@ cp -r GuruGuruCapture.app /Applications/
 
 ## 開発
 
-### ビルド
+### ビルドとアプリバンドル作成
 
 ```bash
-swift build -c release --build-path ./build
+scripts/build-app.sh
 ```
 
-### アプリバンドル作成
+`swift build -c release` でビルドし、`AppBundle/` の `Info.plist` とアイコンを使って `GuruGuruCapture.app` を組み立て、アドホック署名します。
+
+### バージョン
+
+バージョン番号は `AppBundle/Info.plist` の `CFBundleShortVersionString` / `CFBundleVersion` で管理しています。設定画面の右下に表示されます。
+
+### 配布用 zip
 
 ```bash
-# 構造作成
-mkdir -p GuruGuruCapture.app/Contents/{MacOS,Resources}
-
-# バイナリコピー
-cp build/release/GuruGuruCapture GuruGuruCapture.app/Contents/MacOS/
-
-# Info.plist作成（別途必要）
-
-# コード署名（自己署名証明書が必要）
-codesign --force --deep --sign "GuruGuruCapture" GuruGuruCapture.app
+scripts/build-app.sh --zip GuruGuruCapture.zip
 ```
+
+拡張属性（`._*` ファイル）を含まない zip を作り、展開後の署名まで確認します。
 
 ---
 
