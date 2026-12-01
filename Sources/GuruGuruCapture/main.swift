@@ -180,8 +180,28 @@ class SettingsWindowController: NSWindowController {
         resetButton.action = #selector(resetCurrentTabToDefaults)
         contentView.addSubview(resetButton)
 
+        // バージョン表示（リセットボタンの右、右寄せ）
+        let versionLabel = NSTextField(labelWithString: SettingsWindowController.versionText())
+        versionLabel.frame = NSRect(x: 250, y: 15, width: 158, height: 18)
+        versionLabel.alignment = .right
+        versionLabel.font = NSFont.systemFont(ofSize: 11)
+        versionLabel.textColor = .secondaryLabelColor
+        versionLabel.isSelectable = true
+        contentView.addSubview(versionLabel)
+
         window.contentView = contentView
         window.center()
+    }
+
+    /// Info.plist の CFBundleShortVersionString（ビルド番号が異なれば括弧で併記）。
+    /// バンドル外で実行したとき（swift run など）は「開発版」。
+    static func versionText() -> String {
+        let info = Bundle.main.infoDictionary
+        guard let version = info?["CFBundleShortVersionString"] as? String else { return "開発版" }
+        if let build = info?["CFBundleVersion"] as? String, build != version {
+            return "バージョン \(version) (\(build))"
+        }
+        return "バージョン \(version)"
     }
 
     // MARK: - Save Tab
