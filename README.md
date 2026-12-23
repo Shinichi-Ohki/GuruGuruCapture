@@ -63,6 +63,29 @@ open GuruGuruCapture.app
 
 ---
 
+## ダウンロードしたファイルの検証方法
+
+v1.4.3 以降のリリースは immutable release として公開しています。公開した時点で添付ファイルとタグが固定され、GitHub が release attestation（タグ・コミット・添付ファイルの sha256 を記録した署名付きの証明）を自動で作ります。checksum ファイルを自分で取っておかなくても、[GitHub CLI](https://cli.github.com/)（`gh`）で検証できます。
+
+```bash
+# リリースが immutable で、attestation が付いていることを確認
+gh release verify v1.4.3 -R Shinichi-Ohki/GuruGuruCapture
+
+# ダウンロードした zip が、そのリリースの添付ファイルと完全に同じかを確認
+gh release verify-asset v1.4.3 ~/Downloads/GuruGuruCapture.zip -R Shinichi-Ohki/GuruGuruCapture
+```
+
+`v1.4.3` の部分は、ダウンロードしたリリースのタグに置き換えてください。ファイルが1バイトでも違えば `verify-asset` は失敗します。
+
+注意点:
+
+- 配布物は GitHub Actions ではなく手元の Mac でビルドしています。そのため build provenance attestation（どのワークフローがどのソースからビルドしたかの証明）は付いていません。`gh attestation verify` での検証には対応しておらず、使えるのは上の release attestation による検証だけです。
+- GitHub が自動で付ける「Source code (zip)」「Source code (tar.gz)」は、ダウンロードのたびに作られるファイルなので `verify-asset` の対象外です。
+- 検証でわかるのは「このリポジトリのリリースとして公開されたファイルそのものか（出所と改ざんの有無）」だけです。ファイルの中身が安全であることを保証するものではありません。
+- v1.4.2 以前のリリースは immutable ではないため、attestation がなく検証できません。
+
+---
+
 ## 初回起動時の権限設定
 
 2つの権限が必要。どっちも許可しないと動かないから注意！
@@ -188,6 +211,22 @@ scripts/build-app.sh --zip GuruGuruCapture.zip
 ```
 
 拡張属性（`._*` ファイル）を含まない zip を作り、展開後の署名まで確認します。
+
+### リリース手順
+
+リポジトリの設定で release immutability を有効にしてある前提です。公開後は添付ファイルを追加も差し替えもできないため、draft の段階で全部そろえてから公開します。
+
+```bash
+# 1. AppBundle/Info.plist のバージョンを上げてコミットし、main に push しておく
+
+# 2. ビルドして draft リリースを作り、添付ファイルの名前・サイズ・sha256 を照合する
+scripts/release.sh draft v1.4.3 notes.md   # notes.md を省くとリリースノートを自動生成
+
+# 3. GitHub 上で draft を確認してから公開する（公開後に gh release verify / verify-asset も実行）
+scripts/release.sh publish v1.4.3
+```
+
+`DRY_RUN=1 scripts/release.sh draft v1.4.3` とすると、GitHub には何も作らずに事前チェックとビルドだけを行います。タグは draft を公開した時点で、draft 作成時の HEAD のコミットに作られます。
 
 ---
 
