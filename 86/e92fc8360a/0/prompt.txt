@@ -1,0 +1,454 @@
+Base directory for this skill: /Users/auxinone/.claude/plugins/cache/cursor-plugins/pstack/0.15.50/skills/setup-pstack
+
+# Setup pstack
+
+In Claude Code, read [the Claude Code adapter](../../docs/harness/claude-code.md) once per session before you follow this skill. It maps the Cursor names in pstack skills to Claude Code.
+
+Write `~/.cursor/rules/pstack-models.mdc`, an always-applied rule that sets pstack's model per role.
+
+## Steps
+
+### 1. Detect available models
+
+Enumerate the model slugs you can pass to a `Task` subagent in this session. That is the dependable source. If Cursor also exposes a models API or CLI that lists the user's entitled models, prefer it for completeness. If you cannot detect any, ask the user to paste the slugs they have access to. Never write a real slug you have not confirmed is available. The aliases `inherit-parent` and `auto` are always valid even though they are not detected slugs.
+
+### 2. Load current state
+
+The default role-to-model mapping is the rule shape shown in step 5 below. If `~/.cursor/rules/pstack-models.mdc` already exists, read it and treat its `# budget` line and its role values as the current choices. Otherwise start from those defaults. A line whose role is not in step 5, such as `hardest tasks`, `architect runners`, `reflect tooling`, or `why investigators`, is from a retired role. Drop it.
+
+Older defaults put another Gemini model, then `gemini-4-neon-high`, in the panel seat. So in any rule, a `gemini-4-neon-high` entry, or a `gemini-4-*` entry other than `gemini-4-neon-*`, in a panel role (`arena runners`, `arena cross-judge pool`, `interrogate reviewers`) is an old default. Each one becomes `gemini-4-neon-xhigh`. A Gemini 4 Neon entry at any other level is the user's choice and stays. Tell the user which entries you replaced.
+
+A rule without the `# defaults: 3` line comes from an older setup. That setup wrote a line for every role, so some of its values are old defaults, not choices. Before step 3, replace these values:
+
+- An `arena cross-judge pool` list of exactly one `claude-fable-*` entry, one `claude-opus-*` entry, and one `gemini-*` entry, in any order, takes the role's step 5 list. Fable and Opus are one vendor, so the Fable entry could judge only where the Opus entry also could.
+- A `# budget: unlimited` line becomes `large`, because no role runs above `xhigh`.
+- If the rule has no `# defaults: 2` line either, an old slug is one that matches `grok-*`. An old slug in `feature, refactoring`, `bug-fix`, `perf-issue`, `hillclimb`, or `swarm workers` takes the role's step 5 default. In a panel role (`arena runners`, `arena cross-judge pool`, `interrogate reviewers`), a list of exactly one `claude-opus-*` entry and one old slug, in either order, takes the role's step 5 list. In any other list, each old slug becomes `claude-opus-5-5-high-fast`.
+
+Every other value is the user's choice and stays, including an old slug in any other role and every `inherit-parent` or `auto` value. Tell the user which values you replaced.
+
+### 3. Budget, map, and confirm
+
+**(a) Ask for a budget.** Prefer AskQuestion over free text. Offer these three options with these exact labels, and name the current budget when the rule records one. With no rule, say that `large` matches the skill defaults.
+
+- `large — xhigh reasoning`
+- `medium — high reasoning`
+- `small — medium reasoning`
+
+**(b) Apply it.** Build the working table from the skill defaults, and on a re-run keep any role you changed by family, list, or alias (`inherit-parent`, `auto`). Families are the ones Phase A of the **arena** skill defines, so Fable is its own family. Each role has a target effort, which is its default's effort moved by the budget. `large` keeps it, `medium` lowers it one step, and `small` lowers it two steps, on the ladder `xhigh` > `high` > `medium` > `low`. No role runs above `xhigh`, and a target at the bottom of the ladder stays there. Most defaults are at `xhigh`, and each budget label names where those land. Set the effort token of every real slug in the role, panel entries included, to the role's target. The effort token is the last token, or the one before a trailing `fast`. If the result is not a detected slug, use the same family's detected slug with the highest effort at or below the target, else mark the role as needing a choice. `inherit-parent` and `auto` do not change. So `medium` turns `claude-opus-5-5-xhigh-fast` into `claude-opus-5-5-high-fast` and `claude-opus-5-5-high-fast` into `claude-opus-5-5-medium-fast`, and `small` turns them into `claude-opus-5-5-medium-fast` and `claude-opus-5-5-low-fast`. Opus 5.5 always runs its `-fast` slug, so every Opus 5.5 value ends in `-fast`. Fable 5.2 and Gemini have no fast slug, so never write one. Gemini 4 Neon slugs run from `low` to `xhigh` with no `max` or `fast` slug, so its seat runs at `gemini-4-neon-xhigh`, its top slug. A Gemini 4 Neon entry in a panel role takes its own target, `xhigh` moved by the budget, so `large` keeps `gemini-4-neon-xhigh`, `medium` writes `gemini-4-neon-high`, and `small` writes `gemini-4-neon-medium`.
+
+**(c) Show the roles and confirm.** Show every role with its model, marking any real slug not in the detected set as needing a choice. Also list each line step 2 dropped. Ask whether to accept as-is or change specific roles, offering the detected models at `xhigh` or below plus `inherit-parent` and `auto` (both mean: this role runs on the parent chat model, which is how Auto users stay on Auto) as the options. Prefer AskQuestion over free text. For panel roles (arena runners, interrogate reviewers) the value is a list, and one subagent runs per entry, alias entries included, so the list length sets the count. `arena cross-judge pool` is also a list, but Arena runs one judge. It tries only values from a vendor other than the parent's, in list order, so order it by preference. Fable and the other Claude models are one vendor. An `inherit-parent` or `auto` value never judges. `swarm workers` is the default model for every worker unless a race or comparison assigns another model per arm.
+
+### 4. Validate
+
+Every real slug written must be in the detected set and at `xhigh` or below. `inherit-parent` and `auto` always pass. If a chosen real slug is not available, stop and ask again.
+
+### 5. Write the rule
+
+Write `~/.cursor/rules/pstack-models.mdc` with `alwaysApply: true`, the `# defaults: 3` line, a `# budget` line with the chosen label and the effort that label names, and one line per role, using the same labels poteto-mode uses. Overwrite the whole file so re-runs stay idempotent. Shape:
+
+```
+---
+description: pstack per-role model choices (overrides skill defaults)
+alwaysApply: true
+---
+# pstack model configuration. One line per role. Delete a line to fall back to the skill default.
+# `inherit-parent` or `auto` as a value: the role runs on the parent chat model (omit Task `model` and spawn `generalPurpose`). Alias entries in a panel list still count toward its fan-out.
+# defaults: 3
+# budget: large (xhigh)
+feature, refactoring: claude-opus-5-5-xhigh-fast
+bug-fix: claude-opus-5-5-xhigh-fast
+perf-issue: claude-opus-5-5-xhigh-fast
+hillclimb: claude-opus-5-5-xhigh-fast
+judgment and prose: claude-opus-5-5-xhigh-fast
+arena runners: claude-fable-5-2-high, claude-opus-5-5-high-fast, gemini-4-neon-xhigh
+arena cross-judge pool: claude-opus-5-5-high-fast, gemini-4-neon-xhigh
+swarm workers: claude-opus-5-5-high-fast
+interrogate reviewers: claude-fable-5-2-high, claude-opus-5-5-high-fast, gemini-4-neon-xhigh
+```
+
+### 6. Confirm
+
+Tell the user the rule was written and that it applies to new sessions. Re-running this skill updates it.
+
+### 7. Offer a verification skill (optional)
+
+Check whether the project has a way to drive the real app for proof (a `verify-*` skill, or an existing harness). If not, offer once: "want a project-local verification skill, so agents can drive the app the way a user does and prove changes work? I can generate one with /create-verification-skill." On yes, invoke `/create-verification-skill` (resolves wherever pstack is installed: workspace, user, or plugin). On no, move on without pushing.
+
+### 8. Offer a formal verification skill (optional)
+
+Check whether the project already has a formal verification skill (a project skill that runs a model checker, a proof, or another verifier against the code). If not, offer once: "want a formal verification skill, so agents can prove a key property of your code holds in every case in scope, not only the cases tests reach? I can generate one with /create-formal-verification-skill." On yes, invoke `/create-formal-verification-skill` (resolves wherever pstack is installed: workspace, user, or plugin). On no, move on without pushing.
+
+---
+
+作って
+
+---
+
+[Image: original 6400x3600, displayed at 2576x1449. Multiply coordinates by 2.48 to map to original image.]
+
+---
+
+カーソルを横に振るだけのやつ修正しておいて。外出してるのでしばらく画面解除できません
+
+---
+
+Stop hook feedback:
+言語判定フック:今回の返答に、主に英語で書かれた文章がありました(例:「Now updating the app-driving skill and the project CLAUDE.md.」)。ユーザーへの文章はすべて日本語で書くルールです(~/.claude/CLAUDE.md)。英語になっていた部分の内容を、日本語で書き直してもう一度返答してください。コード・コマンド・パス・識別子は英語のままでかまいません。
+
+---
+
+とりあえず帰宅してからね
+
+---
+
+帰ってきたよ
+
+---
+
+[Image: original 6400x3600, displayed at 2576x1449. Multiply coordinates by 2.48 to map to original image.]
+
+---
+
+うーん、色々承認確認が出てたから、最初からもう一度やったらいけるのかもよ
+
+---
+
+やった
+
+---
+
+デフォルトがコピーバッファに入れるになってるのでスクショが入ってたよ
+
+---
+
+やって
+
+---
+
+Stop hook feedback:
+言語判定フック:今回の返答に、主に英語で書かれた文章がありました(例:「Next, the `/Applications` version: quit it, back up the old binary, then swap.」)。ユーザーへの文章はすべて日本語で書くルールです(~/.claude/CLAUDE.md)。英語になっていた部分の内容を、日本語で書き直してもう一度返答してください。コード・コマンド・パス・識別子は英語のままでかまいません。
+
+---
+
+今起動してるのって新しい版?
+
+---
+
+修正されてました。んでかなり戻って申し訳ないんだけど、OCR言語の上下の矢印ボタンは言語の優先度を変えるものだった記憶があるんだけど、今見ると機能してないですね。
+
+---
+
+やってー。分けないでいいよ
+
+---
+
+Stop hook feedback:
+言語判定フック:今回の返答に、主に英語で書かれた文章がありました(例:「Committed. Now applying it to the in-repo `.app` and to `/Applications`, same st」)。ユーザーへの文章はすべて日本語で書くルールです(~/.claude/CLAUDE.md)。英語になっていた部分の内容を、日本語で書き直してもう一度返答してください。コード・コマンド・パス・識別子は英語のままでかまいません。
+
+---
+
+マージしてプッシュして
+
+---
+
+1.消してください 2.スキルはコミットしないでOK 3.リリースして
+
+---
+
+むむ、アプリバージョンも揃えたいですね。あと設定画面にバージョン番号表示したいです。「このタブの内容をデフォルトに戻す」ボタンの右側に書くのはどうでしょう?
+
+---
+
+やりましょう。設定画面にバージョン番号があるのは確認しました
+
+---
+
+はーいありがとう
+
+---
+
+<pasted_content id="586c">
+このプロジェクトのmacOSアプリについて、コード署名の状態を調べてほしい。
+
+## 背景
+このアプリは「プライバシーとセキュリティ」での許可（画面収録、アクセシビリティなど）が必要。
+ビルドし直すたびに許可が外れて、システム設定から一度削除して許可し直さないと動かない。
+アドホック署名のせいでDesignated Requirementがcdhashになっていて、TCCがビルドごとに別アプリと判定しているのではと疑っている。
+Apple Developer Programには入っていない（無料のApple IDはある）。
+
+## 調べてほしいこと（まだ何も変更しないで）
+1. ビルド方法の特定：Xcodeプロジェクト / SwiftPM / Makefile / スクリプトなど、どうやって.appを作っているか
+2. 署名設定の確認
+   - Xcodeなら project.pbxproj の CODE_SIGN_IDENTITY、CODE_SIGN_STYLE、DEVELOPMENT_TEAM、PRODUCT_BUNDLE_IDENTIFIER
+   - スクリプトなら codesign を呼んでいる箇所と引数
+3. 実際にビルドされた.appの場所を特定して、次を実行した結果
+   - codesign -dr - <App.app>
+   - codesign -dvvv <App.app>
+4. 使える署名IDの一覧：security find-identity -v -p codesigning
+5. Bundle IDがビルドごとに変わっていないか、.appの出力先パスが毎回同じか
+6. entitlementsファイルの有無と中身
+
+## 報告してほしいこと
+- 今の署名がアドホックかどうか、DRの中身
+- 許可が外れる原因の見立て
+- 直す方法の提案。手元の環境で使えるほうを推奨して：
+  A) XcodeのPersonal Team（Apple Development証明書）で署名する
+  B) キーチェーンで作った自己署名のコード署名証明書で codesign する
+- 提案ごとに変更が必要なファイルと差分案
+- 古い許可を消すための tccutil reset コマンド（サービス名とBundle IDを埋めた形で）
+
+変更は、報告を見てわたしがOKを出してから。
+</pasted_content id="586c">
+
+---
+
+Stop hook feedback:
+言語判定フック:今回の返答に、主に英語で書かれた文章がありました(例:「An "Apple Development" certificate is already in the keychain. I'll check what t」)。ユーザーへの文章はすべて日本語で書くルールです(~/.claude/CLAUDE.md)。英語になっていた部分の内容を、日本語で書き直してもう一度返答してください。コード・コマンド・パス・識別子は英語のままでかまいません。
+
+---
+
+developer登録はしてないんだよねー
+
+---
+
+やってー
+
+---
+
+どうぞ
+
+---
+
+Stop hook feedback:
+言語判定フック:今回の返答に、主に英語で書かれた文章がありました(例:「Next: swap in the `/Applications` version, sign it with the certificate, and cle」)。ユーザーへの文章はすべて日本語で書くルールです(~/.claude/CLAUDE.md)。英語になっていた部分の内容を、日本語で書き直してもう一度返答してください。コード・コマンド・パス・識別子は英語のままでかまいません。
+
+---
+
+やりましたー
+
+---
+
+1.2.3全部OKdes
+
+---
+
+マージしてプッシュして。リリースはいいや
+
+---
+
+今までの変更履歴をまとめてCHANGELOG.mdに、仕様変更はclaude.mdに書き足しておいて。
+
+---
+
+いや、.gitignoreに入れといて
+
+---
+
+次回の修正の時でいいや
+
+---
+
+そうね
+
+---
+
+はーい
+
+---
+
+<pasted_content id="586c">
+このリポジトリのGitHub Releasesでの配布を、immutable releaseとattestationに対応させてください。
+利用者がchecksumを自前で管理しなくても、gh CLIで配布物を検証できる状態がゴールです。
+
+## 1. 調査(まだ何も変更しない)
+- 今のリリース手順(.github/workflows、スクリプト、README、既存リリースの添付ファイル)を確認
+- ビルド場所がGitHub Actionsかローカルかを判定
+- 公開後にファイルを追加・差し替えする処理や、タグを動かす処理(latestタグの付け替えなど)がないか確認。immutable化すると壊れるため
+- 仕様は記憶に頼らず、GitHub公式ドキュメントとgh CLIのヘルプで最新を確認
+
+結果と変更計画を短くまとめて見せ、わたしのOKを待ってください。
+
+## 2. 実装(OK後、作業ブランチで)
+- リリース手順を「draftで作成 → 全ファイルを添付 → 添付漏れを確認 → 公開」の順にする
+- Actionsでビルドしている場合:
+  - ビルドと同じジョブで、配布物すべてのbuild provenance attestationを生成
+  - permissionsは必要最小限をジョブ単位で指定
+  - 変更・追加するactionはコミットSHAで固定し、バージョンをコメントで併記
+- ローカルでビルドしている場合:
+  - 上のdraft手順をスクリプト化する。Actionsへの移行は勝手にせず、可否と手間だけ報告
+  - build provenanceは付かず、release attestationだけになることをREADMEの説明に反映
+- 既存のchecksums.txtなどがあれば残す
+- READMEに「ダウンロードしたファイルの検証方法」を追加
+  - gh release verify-asset と、対応する場合のみ gh attestation verify の実例(-R owner/repo 付き)
+  - 自動生成のソースzip/tarballは verify-asset の対象外であること
+  - 検証でわかるのは出所と改ざんの有無で、中身の安全性は保証しないこと
+
+## 3. やらないこと
+- immutable releasesの設定変更、push、タグ作成、リリースの公開・削除は、わたしの明示的な許可なしに行わない
+- 既存のリリースには触らない
+- 今回の目的と関係ないリファクタリングはしない
+
+## 4. 最後に報告
+- 変更点と、ローカルで確認できたこと・できていないこと
+- わたしが手動でやる作業(immutable releasesを有効にする手順を含む)
+- 初回リリース後に実行する検証コマンド。改変したファイルで検証が失敗することの確認も含める
+
+不明点は推測で埋めず、「不明」と書いて質問してください。
+</pasted_content id="586c">
+
+---
+
+This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.
+
+
+Summary:
+1. Primary Request and Intent:
+   ユーザーの依頼を時系列でまとめる。どれも完了している。
+   - `/pstack:setup-pstack` を実行し、`~/.claude/rules/pstack-models.md` を書いた。予算は large。ユーザーから「fableは使えないので使わないで」と指示があり、Fable の席は `sonnet high` に置き換えた。
+   - 「作って」と言われ、2つのスキルを作った。動作確認スキル `verify-gurugurucapture` と、形式検証スキル `verify-swirl-detector`。
+   - 「カーソルを横に振るだけのやつ修正しておいて」と依頼され、`SwirlDetector` の横振り誤爆を直した。ユーザーが外出中で画面ロックを解除できなかったため、実機での確認は帰宅後に行った。
+   - 実機確認は、インストール版を一時終了してから行った（ユーザーの許可あり）。
+   - OCR言語の ↑↓ ボタンが効かない問題を直した。
+   - アプリのバージョン番号をリリース番号とそろえ、設定画面のリセットボタンの右にバージョンを表示するようにした。
+   - Info.plist を git で管理するようにし、`scripts/build-app.sh` を追加して v1.4.2 をリリースした。
+   - コード署名を調べた（調べる段階では変更しないよう指示されていた）。そのあと Apple Development（Personal Team）証明書で署名する方式に切り替えた。
+   - マージとプッシュを行った。最後の変更についてはリリースしないよう指示された。
+   - `/e`: CHANGELOG.md を作り、仕様変更を CLAUDE.md に追記した。CHANGELOG.md は `.gitignore` に入れた（コミットは次回の修正時）。持ち越しのメモを CLAUDE.md に書いた。
+
+2. Key Technical Concepts:
+   - Swift Package Manager でビルドする macOS メニューバーアプリ。コードは `Sources/GuruGuruCapture/main.swift` の1ファイル。
+   - 横振り判定: 軌跡の点の共分散の固有値比 sqrt(minor/major) が `minAxisRatio` 0.25 未満なら、回転とみなさない。
+   - プロパティベース検査: シード固定の SplitMix64 で軌跡を生成し、main.swift から MARK コメント範囲を awk で切り出して、実際のコードに対して検査する。
+   - TCC は許可を「Bundle ID と Designated Requirement」の組で覚える。アドホック署名だと DR が cdhash になるため、ビルドのたびに許可が外れる。Apple Development 証明書で署名すると DR は証明書ベースになる。
+   - macOS 26 の事情:
+     - ステータス項目のウィンドウはコントロールセンターの持ち物になっている。
+     - `CGGetActiveDisplayList` が0件を返すので、`NSScreen` を使う。
+     - 自動操作では、オーバーレイを最前面にできない。
+     - `open --stdout` を外付けボリューム上のファイルに向けると -10810 で失敗する。
+     - 画面収録を許可すると、アプリが引数なしで再起動される。
+   - 外付けボリュームで zip を作ると AppleDouble（`._*`）が混ざる。`ditto --norsrc --noextattr` で対処した。
+   - GitHub リリースは `gh release create` で作る。`--target` には完全なハッシュが必要。
+
+3. Files and Code Sections:
+   - `Sources/GuruGuruCapture/main.swift`（git 管理。全変更はコミット・プッシュ済み）
+     - `SwirlDetector` に `static let minAxisRatio: CGFloat = 0.25` を追加した。`checkSwirl` の半径ガードの後で、sxx/syy/sxy から majorVar と minorVar を求め、`guard majorVar > 0, sqrt(minorVar / majorVar) >= SwirlDetector.minAxisRatio else { return }` で弾く。
+     - OCR言語タブをチェックボックス一覧から `NSTableView` に作り直した。状態は `ocrOrder: [String]`、`ocrEnabled: Set<String>`、`ocrTableView`、`ocrUpButton`/`ocrDownButton` で持つ。関連する関数は `loadOCRLanguageState()`（有効な言語を保存順で先頭に、残りを既定リスト順で後ろに並べる）、`ocrLanguageToggled(_:)`、`saveOCRLanguageOrder()`、`moveSelectedOCRLanguage(by:)`、`updateOCRMoveButtons()`。`extension SettingsWindowController: NSTableViewDataSource, NSTableViewDelegate` を追加した（1行はタイトルなしのチェックボックスと言語名ラベル）。リセット処理もこの方式に合わせて直した。
+     - バージョン表示: `NSTextField` を frame (250,15,158,18) に置き、右寄せ・11pt・secondaryLabelColor・選択可にした。`static func versionText()` は「バージョン X.Y.Z」を返し、ビルド番号が違えば括弧で併記、バンドル外なら「開発版」を返す。
+   - `AppBundle/Info.plist`（新規・git 管理）: バージョンは 1.4.2/1.4.2、Bundle ID は `com.gurugurucapture.app`。LSUIElement は入れない。`AppBundle/GuruGuruCapture.icns`（新規）。
+   - `scripts/build-app.sh`（新規・git 管理）
+     - `swift build -c release` でビルドし、バイナリ・Info.plist・アイコンを `GuruGuruCapture.app` にコピーして `touch` する。
+     - 署名 ID は `SIGN_ID="${SIGN_ID:-$(security find-identity -v -p codesigning | awk -F'"' '/Apple Development/ && !f {print $2; f=1}')}"`、見つからなければ `SIGN_ID="${SIGN_ID:--}"` でアドホックに落とす。そのあと `codesign --force --sign "$SIGN_ID"`、アドホック時は警告、最後に DR を表示する。
+     - `--zip OUT.zip` を付けると、mktemp したフォルダに `ditto --norsrc --noextattr --noqtn` でコピーし、`._*` を削除、アドホック署名、`ditto -c -k --norsrc --noextattr --keepParent` で固める。展開してから `codesign --verify --strict` で検証し、`._` が混ざっていれば失敗にする。
+   - `README.md`（git 管理）: ビルド手順を `scripts/build-app.sh`、`open GuruGuruCapture.app`、バージョンの説明、配布用 zip の作り方に書き換えた。
+   - `.gitignore`（git 管理。**未コミットの変更あり**）: 「# Claude Code」の `CLAUDE.md` の下に `CHANGELOG.md` を追加した。
+   - `CLAUDE.md`（.gitignore 対象・ローカル）: 次の節を追加・更新した。ビルド（build-app.sh）、アプリバンドル構成、変更履歴、持ち越し、バージョン、デプロイ手順（/Applications への反映手順と署名コマンド）、コード署名とTCC（Team ID 554S9RD7G2、期限 2027-07-27、tccutil コマンド）、横振り誤爆防止、OCR言語設定、検証スキル。持ち越しの節は「`.gitignore` への `CHANGELOG.md` 追加（2026-12-02、未コミット）。次の修正コミットに含め、済んだらこの項目を消す」。
+   - `CHANGELOG.md`（新規・ignore 対象）: v1.0.0〜v1.4.2 と [Unreleased]（`98fe025` の署名変更）を、追加・変更・修正・ドキュメントに分け、コミットハッシュと比較リンク付きで書いた。
+   - `.claude/skills/verify-swirl-detector/`（git 管理外。ユーザーの指示でコミットしない）: `SKILL.md`、`SwirlProperties.swift`（P1-fires、P2-small-circles、P3-under-rotation、P4-shake〔手ぶれ0〜10px〕、P5-cooldown、P6-oval-swirls）、`check.sh`（終了コード 0/1/2）、`known-findings.txt`（現在は空）。同期コミットは `3a7294e` と記録。
+   - `.claude/skills/verify-gurugurucapture/`（git 管理外）: `SKILL.md`、`features/`（README・capture・cancel・recognize・pause・settings の各 .md）、`scripts/ggc.sh`、`scripts/ggc-probe.swift`（windows・screens（NSScreen）・swirl・shake・locked の各コマンド）、`scripts/ocr-tab.applescript`。
+     - ggc.sh は `GuruGuruCaptureVerify.app`（`com.gurugurucapture.verify`）を `.build/verify-tools` に作り、`open -n --stdout $TMPDIR/ggc-<run>.log` で `-saveDirectory <run>/captures -saveDestination 1` を付けて起動する。引数なしで起動しているインスタンスは止め、引数がなければ失敗にする。
+     - key コマンドは、画面ロック中や自分が最前面でないときは送信を拒否する。
+     - 証拠は `.build/verify-artifacts/` に残る。
+     - make_bundle の署名も Apple Development 方式に変えた。
+
+4. Errors and fixes:
+   - cliclick でのマウス移動が1回約100msと遅く、ぐるぐるが判定されなかった → ggc-probe で CGEvent を直接送る方式にした。
+   - ステータス項目のウィンドウが一覧に出ない → System Events の `menu bar 1`、description "status menu"（日本語環境では「状況メニュー」）でタイトルを読むようにした。
+   - doctor の「バイナリが新しいか」の判定が誤っていた → 起動時に記録した source.sha1 と比べるようにした。
+   - CGGetActiveDisplayList が0件 → NSScreen に変えた。
+   - ディスプレイがオフで画面がロックされていた → キー送信の前にロックを確認するガードを入れた。
+   - Enter がターミナルの承認ダイアログに入り、ユーザーが選択を解除した → 最前面がこちらのインスタンスか確かめるガードを入れた。バンドルのないバイナリは background only なので、検証用バンドルを作った。
+   - `open` の -10810 エラー → ログを $TMPDIR に出すようにし、`--env` は使わないようにした。
+   - 画面収録を許可したとき、macOS が検証用アプリを引数なしで再起動した。そのためデスクトップに保存され、**ユーザーのクリップボードを上書きしてしまった**（謝罪済み）→ 引数なしのインスタンスを止め、引数を確認するようにした。
+   - check.sh で、known-findings が空のとき grep が失敗した → awk に変えた。
+   - awk の `exit` で ps が SIGPIPE になり、pipefail で終了コード 141 → `!f` フラグ方式にし、grep -q の代わりに case 文を使った。
+   - AppleScript で参照を変数に入れると、プロセスを名前で引き直してインストール版のほうに当たった → すべての参照を pid 指定の tell の中に書き下した。タブビューは `UI element 1`。
+   - GitHub へのプッシュが、サーバー側の pack 書き込みエラーで1回失敗した → 再試行で通った。
+   - `gh release create --target` に短縮ハッシュを渡して 422 → 完全なハッシュにした。
+   - 返答の一部を英語で書き、言語判定フックに何度も指摘された → そのたびに日本語で書き直した。**途中報告も含め、すべて日本語で書くこと。**
+
+5. Problem Solving:
+   - 横振りの修正は、生成した横振り3000回中0回の誤爆（修正前は1247回）。シード1・2・3でも合格した。わざと壊す試験（判定を外す→P4失敗、しきい値0.9→P6失敗。以前にも P1・P2・P3・P5 で同様の試験を実施）もすべて検出された。実機では横振り5回でオーバーレイが出ず、ぐるぐるで表示、ダブルクリックで 500×500px の PNG が保存され、右クリックでキャンセルできた。ユーザーもインストール版で修正を確認した。
+   - キーが届かないのはハーネスの制約だった。ユーザーが手で Enter を押し、クリップボードにキャプチャが入ることを確認した。
+   - OCR の並べ替えは、AX 経由で操作して defaults を読み、確認した。英語を↑で `(en-US, ja-JP)`、韓国語を追加して上げると `(en-US, ko-KR, ja-JP)`、チェックを外すと `(en-US, ko-KR)`。再起動後も順番が保たれ、リセットで `ja, en` に戻った。
+   - 署名は、一時コピーで DR が証明書ベースになることを確認した。cdhash が違う古いビルドも同じ DR を満たし、アドホック版は満たさなかった。tccutil reset で古い許可を消し、ユーザーが許可を出し直した。そのあと、リンカの headerpad だけ変えたビルド（cdhash c2be9ec3…）に差し替えても、ユーザーの確認で3点すべて OK（アクセシビリティのダイアログが出ない、ぐるぐるが効く、画面収録が効く）。最後に通常のビルド（cdhash f55c32a4…）に戻した。
+   - 現在のコミット: `0886353`（横振り）、`3a7294e`（OCR）、`c46320a`（バージョン表示）、`8b172f3`（Info.plist とビルドスクリプト）、`98fe025`（署名）。すべて main にプッシュ済みで、作業用ブランチは削除済み。
+   - リリース: v1.4.1（`3a7294e`）と v1.4.2（`8b172f3`、Latest。zip はアドホック署名）。`98fe025` はリリースしない（ユーザーの指示）。
+   - /Applications 版は Apple Development 署名の通常ビルドで動いている。
+
+6. All user messages:
+   - `/pstack:setup-pstack`（スキルの起動）
+   - 予算の質問に「large — xhigh reasoning」と回答
+   - 割り当ての確認に「fableは使えないので使わないで」
+   - 「作って」
+   - 実機確認の質問に「終了→後で再起動 (推奨)」と回答
+   - 「ディスプレイの電源切ってるからかもしれん」
+   - 「カーソルを横に振るだけのやつ修正しておいて。外出してるのでしばらく画面解除できません」
+   - 「とりあえず帰宅してからね」
+   - 「帰ってきたよ」
+   - 実機確認の質問に「解除した、始めてOK」と回答
+   - 状況確認の質問に「範囲指定してる状態でclaude codeの承認選択肢が出て、解除しないと進まかったので範囲指定解除したよ」と回答
+   - 「gurugurucaptureverify.appというのを承認したよ アクセシビリティ」
+   - 終了理由の質問に「画面収録の許可を出した」と回答
+   - 「なんかまた承認した」（2回）
+   - 「うーん、色々承認確認が出てたから、最初からもう一度やったらいけるのかもよ」
+   - 「やった」
+   - 「デフォルトがコピーバッファに入れるになってるのでスクショが入ってたよ」
+   - 「やって」（コミットと /Applications への反映）
+   - 「今起動してるのって新しい版?」
+   - 「修正されてました。んでかなり戻って申し訳ないんだけど、OCR言語の上下の矢印ボタンは言語の優先度を変えるものだった記憶があるんだけど、今見ると機能してないですね。」
+   - 「やってー。分けないでいいよ」
+   - 「マージしてプッシュして」
+   - 「1.消してください 2.スキルはコミットしないでOK 3.リリースして」
+   - 「むむ、アプリバージョンも揃えたいですね。あと設定画面にバージョン番号表示したいです。「このタブの内容をデフォルトに戻す」ボタンの右側に書くのはどうでしょう?」
+   - 「やりましょう。設定画面にバージョン番号があるのは確認しました」
+   - 「はーいありがとう」
+   - 貼り付けられた依頼（コード署名の調査）。背景として、ビルドし直すたびに許可が外れる、アドホック署名で DR が cdhash になっているのではと疑っている、Apple Developer Program には入っていない（無料の Apple ID はある）。調べる項目は1〜6、A案とB案の提案、tccutil コマンド。制約は**「まだ何も変更しないで」「変更は、報告を見てわたしがOKを出してから。」**
+   - 「developer登録はしてないんだよねー」
+   - 「やってー」（一時コピーでの署名テスト）
+   - 「どうぞ」（切り替え手順の実施）
+   - 「やりましたー」（許可の付与）
+   - 「1.2.3全部OKdes」
+   - 「マージしてプッシュして。リリースはいいや」
+   - `/e`「今までの変更履歴をまとめてCHANGELOG.mdに、仕様変更はclaude.mdに書き足しておいて。」
+   - 「いや、.gitignoreに入れといて」
+   - 「次回の修正の時でいいや」
+   - 「そうね」
+   - 「はーい」
+   - 守るべき制約: ユーザーへの文章はすべて日本語（グローバル CLAUDE.md）。ソースは全文を読む。コミットやプッシュはユーザーに頼まれたときだけ。main で作業しているときはブランチを切る。スキル（`.claude/`）はコミットしない。CLAUDE.md と CHANGELOG.md は .gitignore の対象。配布物にメールアドレス（証明書の CN）を載せないため、zip はアドホック署名のままにする。インストール版を止めたりマウスを自動で動かしたりする前には、ユーザーに確認する。
+
+7. Pending Tasks:
+   - `.gitignore` への `CHANGELOG.md` 追加は未コミット。次の修正コミットに含め、CLAUDE.md の「持ち越し」の項目を消す（ユーザーは「次回の修正の時でいいや」）。
+   - それ以外に保留中の作業はない。
+
+8. Current Work:
+   最後の作業は、CLAUDE.md への持ち越しメモの追加で、これは完了している。
+   - 「変更履歴」の節に「`CHANGELOG.md` は `CLAUDE.md` と同じく `.gitignore` 対象（ローカル専用）」と追記した。
+   - 新しく「## 持ち越し（次の修正のときに一緒にコミットする）」の節を作り、`.gitignore` の未コミット項目を書いた。
+   - ユーザーの「はーい」に挨拶を返して、セッションを締めくくった。
+
+9. Optional Next Step:
+   今は次の作業はない。ユーザーから次の修正を頼まれたら、そのコミットに `.gitignore` の変更（「次回の修正の時でいいや」）を含め、CLAUDE.md の「持ち越し」の項目を消す。
+
+If you need specific details from before compaction (like exact code snippets, error messages, or content you generated), read the full transcript at: /Users/auxinone/.REDACTED.jsonl
+
+The messages after this summary are the most recent messages from before compaction, kept verbatim. The summary was written without seeing them, so something it says has not happened yet may already have happened in them.
+
+---
+
+やって
+
+---
+
+いいよ
+
+---
+
+immutabilityのチェックしました
+
+---
+
+しかしアップデートしたい内容はないんだよな
+
+---
+
+保守リリースしよう

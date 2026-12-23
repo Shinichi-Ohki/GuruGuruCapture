@@ -1,0 +1,26 @@
+{
+  "cli_version": "0.4.5",
+  "checkpoint_id": "86e92fc8360a",
+  "strategy": "manual-commit",
+  "branch": "release-1.4.3",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "AppBundle/Info.plist"
+  ],
+  "sessions": [
+    {
+      "metadata": "/86/e92fc8360a/0/metadata.json",
+      "transcript": "/86/e92fc8360a/0/full.jsonl",
+      "context": "/86/e92fc8360a/0/context.md",
+      "content_hash": "/86/e92fc8360a/0/content_hash.txt",
+      "prompt": "/86/e92fc8360a/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 740,
+    "cache_creation_tokens": 1032312,
+    "cache_read_tokens": 69731391,
+    "output_tokens": 223807,
+    "api_call_count": 330
+  }
+}
